@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Diagnóstico de presencia**: mientras no te ve, el daemon consulta
+  ARP para distinguir si el celu se fue de la WiFi o sigue conectado
+  pero no contesta el ping (ahorro de energía), y lo loguea cuando
+  cambia. Motivo: el 2026-12-04 el celu dejó de responder 19 min
+  estando en casa y se grabaron como eventos reales tus idas y vueltas.
+
 ## [1.0.0] - 2026-11-05
 
 Pasaje a producción: inicio formal del sistema tras semanas de

@@ -218,9 +218,11 @@ class Daemon:
                       self.c.presence_away_min)
         last_seen = time.time()
         was_home = True
+        last_arp = None
         while not self.stop.is_set():
             if self._ping(self.c.phone_ip):
                 last_seen = time.time()
+                last_arp = None
                 if not was_home:
                     was_home = True
                     if os.path.exists(self.c.manual_hold):
@@ -238,7 +240,34 @@ class Daemon:
                                   "vigilando", gap / 60)
                     self._clear_manual_hold()
                     self._write_profile("armado")
+            else:
+                # Diagnóstico: ¿el celu se fue de la WiFi o sigue conectado
+                # pero no contesta el ping (ahorro de energía)? Se loguea
+                # solo cuando cambia.
+                mac = self._arp_mac(self.c.phone_ip)
+                if mac != last_arp:
+                    last_arp = mac
+                    if mac:
+                        self.log.info("presencia: el celu sigue en la WiFi "
+                                      "(%s) pero no contesta el ping", mac)
+                    else:
+                        self.log.info("presencia: el celu no está en la WiFi")
             self.stop.wait(self.c.presence_poll_s)
+
+    @staticmethod
+    def _arp_mac(ip):
+        """MAC que contesta por ARP en ip, o None. Borra la entrada antes
+        de preguntar: macOS la cachea ~20 min y daría un falso 'sigue'."""
+        try:
+            subprocess.run(["arp", "-d", ip], capture_output=True, timeout=5)
+            subprocess.run(["ping", "-c", "1", "-W", "1000", "-q", ip],
+                           capture_output=True, timeout=5)
+            r = subprocess.run(["arp", "-n", ip], capture_output=True,
+                               text=True, timeout=5)
+            m = re.search(r" at ([0-9a-f:]+) ", r.stdout)
+            return m.group(1) if m else None
+        except Exception:  # noqa: BLE001
+            return None
 
     @staticmethod
     def _ping(ip):
