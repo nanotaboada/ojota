@@ -12,6 +12,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   cambia. Motivo: el 2026-12-04 el celu dejó de responder 19 min
   estando en casa y se grabaron como eventos reales tus idas y vueltas.
 
+### Changed
+
+- **Logs de presencia más completos**: el diagnóstico ARP corre desde
+  el primer ping fallido (no recién al armar), se loguea también "el
+  celu no está en la WiFi" (antes nunca aparecía), cuándo vuelve a
+  contestar el ping y cuántos minutos estuviste afuera según la red.
+  Motivo: el 2026-12-15 el celu tardó ~14 min en reconectarse al
+  volver de buscar un pedido y el log no permitía ver por qué.
+
 ## [1.0.0] - 2026-11-05
 
 Pasaje a producción: inicio formal del sistema tras semanas de

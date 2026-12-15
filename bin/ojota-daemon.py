@@ -218,40 +218,49 @@ class Daemon:
                       self.c.presence_away_min)
         last_seen = time.time()
         was_home = True
-        last_arp = None
+        # Estado de red del celu, para loguear solo los cambios: "ping"
+        # (contesta), una MAC (en la WiFi sin contestar el ping) o None
+        # (fuera de la WiFi).
+        net_state = "ping"
         while not self.stop.is_set():
             if self._ping(self.c.phone_ip):
+                if net_state != "ping":
+                    self.log.info("presencia: el celu volvió a contestar el "
+                                  "ping (sin respuesta %.0f s)",
+                                  time.time() - last_seen)
+                net_state = "ping"
+                away_s = time.time() - last_seen
                 last_seen = time.time()
-                last_arp = None
                 if not was_home:
                     was_home = True
                     if os.path.exists(self.c.manual_hold):
                         self.log.info("presencia: volviste, pero pediste "
                                       "seguir vigilando (a mano)")
                     else:
-                        self.log.info("presencia: volviste → en pausa")
+                        self.log.info("presencia: volviste → en pausa "
+                                      "(afuera %.0f min según la red)",
+                                      away_s / 60)
                         self._write_profile("desarmado")
                         self._on_return()
-            elif was_home:
-                gap = time.time() - last_seen
-                if gap > self.c.presence_away_min * 60:
-                    was_home = False
-                    self.log.info("presencia: sin verte hace %.0f min → "
-                                  "vigilando", gap / 60)
-                    self._clear_manual_hold()
-                    self._write_profile("armado")
             else:
                 # Diagnóstico: ¿el celu se fue de la WiFi o sigue conectado
-                # pero no contesta el ping (ahorro de energía)? Se loguea
-                # solo cuando cambia.
+                # pero no contesta el ping (ahorro de energía)?
                 mac = self._arp_mac(self.c.phone_ip)
-                if mac != last_arp:
-                    last_arp = mac
+                if mac != net_state:
+                    net_state = mac
                     if mac:
                         self.log.info("presencia: el celu sigue en la WiFi "
                                       "(%s) pero no contesta el ping", mac)
                     else:
                         self.log.info("presencia: el celu no está en la WiFi")
+                if was_home:
+                    gap = time.time() - last_seen
+                    if gap > self.c.presence_away_min * 60:
+                        was_home = False
+                        self.log.info("presencia: sin verte hace %.0f min → "
+                                      "vigilando", gap / 60)
+                        self._clear_manual_hold()
+                        self._write_profile("armado")
             self.stop.wait(self.c.presence_poll_s)
 
     @staticmethod
